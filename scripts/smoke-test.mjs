@@ -1,0 +1,77 @@
+// Prueba aislada: no modifica la base de datos de trabajo ni las credenciales locales.
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:net';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+const socket = createServer();
+socket.listen(0, '127.0.0.1');
+await once(socket, 'listening');
+const port = socket.address().port;
+await new Promise(resolve => socket.close(resolve));
+const directory = await mkdtemp(join(tmpdir(), 'encuesta-smoke-'));
+const username = 'smoke-admin';
+const password = randomBytes(18).toString('hex');
+const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+  env: { ...process.env, NODE_ENV: 'development', FRONTEND_ORIGIN: 'http://localhost:5173', PORT: String(port), DATA_DIR: directory, ADMIN_USER: username, ADMIN_PASSWORD: password, JWT_SECRET: randomBytes(32).toString('hex') },
+  stdio: 'inherit',
+});
+const base = `http://127.0.0.1:${port}`;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const call = async (route, method = 'GET', body, headers = {}) => fetch(base + route, {
+  method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+});
+try {
+  let ready = false;
+  for (let i = 0; i < 80 && child.exitCode === null; i++) {
+    try { if ((await call('/api/health')).ok) { ready = true; break; } } catch {}
+    await pause(250);
+  }
+  assert.ok(ready, 'No inició el servidor');
+  assert.equal((await call('/api/docs/')).status, 200);
+  const spec = await (await call('/api/openapi.json')).json();
+  assert.equal(spec.openapi, '3.0.3');
+  assert.equal(spec.components.securitySchemes.bearerAuth.scheme, 'bearer');
+  assert.equal((await call('/api/admin/stats')).status, 401);
+  assert.equal((await call('/api/admin/token','POST',{username,password:'incorrecta'})).status, 401);
+  const login = await call('/api/admin/token','POST',{username,password});
+  assert.equal(login.status, 200);
+  const { token } = await login.json();
+  const auth = { Authorization: `Bearer ${token}` };
+  assert.equal((await call('/api/admin/me','GET',undefined,auth)).status, 200);
+  assert.equal((await call('/api/admin/stats','GET',undefined,auth)).status, 200);
+  assert.equal((await call('/api/admin/me','GET',undefined,{ Authorization: `Bearer ${token}x` })).status, 401);
+  const webLogin = await call('/api/admin/login','POST',{username,password},{Origin:'http://localhost:5173'});
+  assert.equal(webLogin.status, 200);
+  assert.equal(webLogin.headers.get('access-control-allow-origin'),'http://localhost:5173');
+  const web = {Authorization:`Bearer ${(await webLogin.json()).token}`};
+  assert.equal((await call('/api/admin/me','GET',undefined,web)).status,200);
+  assert.equal((await call('/api/admin/me','GET',undefined,{Cookie:`admin_session=${token}`})).status,401);
+  assert.equal((await call('/api/admin/login','POST',{username,password},{Origin:'https://invalid.example'})).status,403);
+  assert.equal((await call('/api/admin/candidates','POST',{name:'Opción A'})).status,401);
+  const created=await call('/api/admin/candidates','POST',{name:'Opción A'},auth);
+  assert.equal(created.status,201);
+  const {id}=await created.json();
+  const survey={candidateId:id,department:'Guatemala',municipality:'Guatemala',consentSurvey:true};
+  assert.equal((await call('/api/survey','POST',{...survey,contact:{firstName:'No debe aceptarse'}})).status,400);
+  for(let i=0;i<5;i++) assert.equal((await call('/api/survey','POST',survey)).status,201);
+  const contact={department:'Guatemala',municipality:'Guatemala',consentContact:true,contact:{firstName:'Prueba',lastName:'Ficticia',address:'Dirección ficticia',neighborhood:'Barrio ficticio',phone:'12345678'}};
+  assert.equal((await call('/api/contacts','POST',{...contact,candidateId:id})).status,400);
+  assert.equal((await call('/api/contacts','POST',contact)).status,201);
+  const stats=await (await call('/api/admin/stats','GET',undefined,auth)).json();
+  assert.equal(stats.total,5); assert.equal(stats.byMunicipality[0].total,5); assert.equal(stats.contactCount,1);
+  assert.equal((await call('/api/admin/logout','POST',undefined,auth)).status,200);
+  assert.equal((await call('/api/admin/me','GET',undefined,auth)).status,401);
+  assert.equal((await call('/api/admin/logout','POST',undefined,web)).status,200);
+  assert.equal((await call('/api/admin/me','GET',undefined,web)).status,401);
+  console.log('OK: Swagger, JWT Bearer, CORS, revocación, candidatos, encuestas agregadas y contactos separados.');
+} finally {
+  if (child.exitCode === null && child.signalCode === null) {
+    const stopped = once(child, 'exit'); child.kill(); await stopped;
+  }
+  await rm(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+}

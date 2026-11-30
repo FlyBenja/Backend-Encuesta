@@ -1,0 +1,42 @@
+{
+  "name": "encuesta-guatemala-backend",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "setup": "node scripts/setup-env.mjs",
+    "predev": "npm run setup",
+    "db:init": "tsx src/database/runDatabase.ts",
+    "predb:init": "npm run setup",
+    "test:smoke": "node scripts/smoke-test.mjs",
+    "backup": "node scripts/backup.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^4.1.12",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/express": "^4.17.23",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.18.12",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "@types/swagger-ui-express": "^4.1.8"
+  },
+  "main": "dist/server.js",
+  "engines": {
+    "node": "22.x"
+  }
+}
