@@ -17,11 +17,11 @@ const obj = (properties: object, required: string[]) => ({ type: 'object', prope
 const common = { '429': { description: 'Demasiadas solicitudes' }, '500': error('Error interno') };
 export const openapi = {
   openapi: '3.0.3',
-  info: { title: 'Encuesta Guatemala API', version: '2.0.0', description: 'API de encuesta independiente. Para probar rutas administrativas, ejecutá POST /admin/login, copiá token y usá Authorize (sin escribir Bearer). El frontend y Swagger utilizan Authorization: Bearer. Los reportes contienen resultados agregados, no preferencias identificables.' },
+  info: { title: 'Encuesta Guatemala API', version: '2.1.0', description: 'API de encuesta independiente. Para probar rutas administrativas, ejecutá POST /admin/login, copiá token y usá Authorize (sin escribir Bearer). El frontend y Swagger utilizan Authorization: Bearer. Los reportes contienen resultados agregados, no preferencias identificables.' },
   servers: [{ url: '/api', description: 'Servidor actual' }],
   tags: ['Sistema', 'Autenticación', 'Encuestas', 'Candidatos', 'Reportes'].map(name => ({ name })),
   paths: {
-    '/health': { get: { tags: ['Sistema'], summary: 'Comprobar disponibilidad', responses: { '200': success('API disponible', 'Health'), ...common } } },
+    '/health': { get: { tags: ['Sistema'], summary: 'Comprobar disponibilidad', responses: { '200': success('API disponible', 'Health'), '503': response('Base de datos no disponible', ref('Health')), ...common } } },
     '/candidates': { get: { tags: ['Candidatos'], summary: 'Opciones activas públicas', responses: { '200': response('Listado', array('PublicCandidate')), ...common } } },
     '/survey': { post: { tags: ['Encuestas'], summary: 'Registrar respuesta voluntaria', description: 'Incrementa un conteo agregado. Los contactos se registran en otro endpoint independiente. Utilizar exclusivamente datos de prueba en Swagger.', requestBody: body('Survey'), responses: { '201': success('Respuesta registrada', 'Message'), '400': error('Datos o consentimiento inválidos'), ...common } } },
     '/contacts': { post: { tags: ['Encuestas'], summary: 'Registrar contacto voluntario independiente', requestBody: body('ContactSubmission'), responses: { '201': success('Contacto registrado', 'Message'), '400': error('Datos inválidos'), ...common } } },

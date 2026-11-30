@@ -1,3 +1,4 @@
-import { db, contactDb } from '../config/database.js';
-db.close(); contactDb.close();
-console.log('Bases de datos inicializadas correctamente.');
+import { db } from '../config/database.js';
+import { initializeDatabase } from './db.js';
+try { await initializeDatabase(); console.info('PostgreSQL inicializado correctamente.'); }
+finally { await db.end(); }

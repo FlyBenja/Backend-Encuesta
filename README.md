@@ -1,41 +1,37 @@
-# Backend Encuesta Guatemala — producción v2.0
-Node 22 + Express + TypeScript + SQLite + JWT Bearer + Swagger. Repositorio independiente, sin workspaces. No se incluye ningún `.env` real ni contraseña publicada.
+# Backend Encuesta Guatemala v2.1 — Render Free + PostgreSQL
 
-## Render (requiere servicio de pago + disco persistente)
-1. Subí el contenido de esta carpeta a un repositorio Git privado (la raíz debe contener `package.json`). No subas `.env`, `data`, `node_modules` ni copias de seguridad.
-2. Creá un Web Service en Render conectado al repositorio. Runtime Node, instancia de pago con disco, una sola instancia. También podés usar el `render.yaml` como Blueprint, que solicita los secretos pendientes. Revisá el costo antes de crear recursos.
-3. Build Command: `npm install --include=dev && npm run build`. Start Command: `npm start`. Health Check Path: `/api/health`. Node 22. Render asigna PORT automáticamente; no es necesario fijarlo.
-4. Agregá un disco persistente de 1 GB (o más) con Mount Path `/var/data`. El backend comprueba que el montaje exista en Linux; si no está montado se detiene para evitar escribir en almacenamiento efímero. No funciona con SQLite en un servicio gratuito sin disco.
-5. En Environment configurá:
+Node.js 22, Express 5, TypeScript, pg (node-postgres), JWT Bearer, Swagger/OpenAPI. No requiere SQLite, disco ni servidor MySQL. La base vive fuera de Render; los resultados son conteos agregados, y los contactos voluntarios no se vinculan a preferencias. Se usan dos esquemas de PostgreSQL en una base (separación lógica, no aislamiento de permisos).
 
-```
+## 1. Crear PostgreSQL en Neon
+- Entrá a https://neon.com/ y creá un proyecto en el plan Free, preferiblemente una región cercana a Render.
+- En Connect, copiá la cadena de conexión PostgreSQL (puede ser pooled) con SSL. No la compartas ni la subas a Git. Debe tener forma `postgresql://USUARIO:CONTRASENA@HOST/BASE?sslmode=require` (conservá los parámetros del proveedor). En producción el código exige SSL y verifica certificado y hostname.
+- Usá una base vacía. El rol debe poder crear esquemas/tablas. El backend crea automáticamente `encuesta` y `contactos`, las tablas y el administrador. No necesita ejecutar SQL manualmente.
+
+## 2. Actualizar el servicio existente de Render
+- Sustituí el código en el repositorio existente `Backend-Encuesta`, incluyendo package.json, render.yaml y scripts. Si conservás package-lock.json antiguo, ejecutá `npm install --include=dev` localmente para actualizarlo y subilo. No subas `.env` ni secretos. No es necesario crear otro Web Service ni usar Blueprint (render.yaml sirve para instalaciones nuevas).
+- Compute: Free. Root Directory vacío si package.json está en la raíz. Build: `npm install --include=dev && npm run build`. Start: `npm start`. Health Check Path: `/api/health`.
+- En Environment, eliminá `DATA_DIR`, agregá `DATABASE_URL` y conservá el resto de variables. Configurá secretos nuevos; las anteriores se mostraron en capturas. Para generar cada valor: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` (ejecutar dos veces).
+- No fijes PORT en Render. Ejemplo sin valores secretos reales:
+
+```dotenv
 NODE_ENV=production
-ADMIN_USER=admin
-ADMIN_PASSWORD=<contraseña nueva aleatoria de 12+ caracteres, máximo 72 bytes>
-SESSION_SECRET=<secreto nuevo aleatorio de al menos 32 caracteres>
-DATA_DIR=/var/data
-FRONTEND_ORIGIN=https://TU-SITIO.netlify.app
-SWAGGER_ENABLED=true
 NODE_VERSION=22
+ADMIN_USER=admin
+ADMIN_PASSWORD=CAMBIAR_POR_CONTRASENA_ALEATORIA
+SESSION_SECRET=CAMBIAR_POR_SECRETO_ALEATORIO_DE_64_CARACTERES
+DATABASE_URL=postgresql://USUARIO:CONTRASENA@HOST/BASE?sslmode=require
+FRONTEND_ORIGIN=https://encuesta2026elec.netlify.app
+SWAGGER_ENABLED=true
 ```
 
-Generá cada secreto por separado con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. No reutilices contraseñas o claves de ejemplos/chats. `JWT_SECRET` es un alias que tiene prioridad sobre `SESSION_SECRET`; definí solo uno. Render establece `RENDER_EXTERNAL_URL`; si usás otro dominio para Swagger, agregá `API_ORIGIN=https://TU-BACKEND...`. FRONTEND_ORIGIN admite una lista de orígenes separados por coma (sin rutas). Actualizá con la URL real de Netlify y redesplegá.
+- Manual Deploy > Deploy latest commit. Los logs deben mostrar `API lista`. Verificá `/api/health`: devuelve 200 y `{"status":"ok"}` solo si la base responde. El servidor falla al iniciar si no puede conectar; nunca guarda registros en disco temporal. La contraseña se sincroniza desde el entorno y se guarda con bcrypt. Rotarla invalida JWT anteriores. `SESSION_SECRET` o `JWT_SECRET` (si ambas existen, JWT_SECRET tiene prioridad).
+- En Netlify conservá `VITE_API_URL` con el origen real de Render sin `/api`. No coloques DATABASE_URL ni secretos en Netlify.
 
-## Administrador y Swagger
-Al iniciar se crea la cuenta indicada por ADMIN_USER y ADMIN_PASSWORD (hash bcrypt). En esta versión existe una única cuenta administrada por el entorno: se eliminan otros usuarios administrativos al iniciar y se actualiza el hash si cambia la contraseña. Cambiar usuario, contraseña o secreto invalida tokens anteriores. Los candidatos y conteos no se eliminan. No hay registro público de administradores.
+## 3. Swagger y verificación
+`https://TU-BACKEND.onrender.com/api/docs/`: POST `/admin/login` con username y password del entorno. Copiá el campo token, Authorize, y luego GET `/admin/me`. Sin JWT, las rutas admin devuelven 401; `/admin/login` y `/admin/token` son públicas para iniciar sesión. Usá opciones y datos ficticios durante las pruebas. Verificá POST `/admin/candidates`, GET `/candidates`, POST `/survey`, GET `/admin/stats` y POST `/admin/logout`. Los marcadores requieren 5 respuestas agregadas por municipio bajo los filtros elegidos. Probá un reinicio/redeploy y confirmá que los conteos persisten.
 
-Abrí `https://TU-BACKEND.onrender.com/api/docs/`, ejecutá POST `/admin/login` con `username` y `password` (tus credenciales de Render). Copiá `token` y pegalo en Authorize > bearerAuth, sin prefijo Bearer. Las rutas protegidas devuelven 401 sin un JWT válido; `/admin/login` y su alias `/admin/token` son públicas para autenticar. El token dura 8 horas y logout lo revoca. En el frontend se mantiene en memoria, no localStorage; recargar la página exige entrar de nuevo. Swagger es visible si está activado; desactivalo con SWAGGER_ENABLED=false si no lo necesitás. La documentación no concede permisos.
+## 4. Local y pruebas
+`npm install --include=dev`, `npm run setup`, completá `.env` con una cadena de una base de desarrollo (no producción) y `npm run dev`. `npm run typecheck`, `npm run build`. `npm run db:init` inicializa tablas sin iniciar HTTP. Para smoke test, creá una base/rama desechable vacía distinta de producción: `TEST_DATABASE_URL='postgresql://...' ALLOW_DISPOSABLE_TEST_DB=yes npm run test:smoke` (Git Bash). El script se niega a probar si los esquemas ya existen y conserva datos ficticios en esa rama; eliminá la rama cuando termines. No migra automáticamente registros de SQLite ni borra las bases antiguas; respaldate si tenés datos locales. Para respaldos PostgreSQL usá pg_dump con conexión directa (sin pooler) en un equipo seguro y guardá el archivo cifrado fuera de Render. No guardar backups en el disco temporal del servicio.
 
-## Datos y respaldos
-En `/var/data` se crean `encuestas.sqlite` (admins, candidatos, conteos agregados, tokens revocados) y `contactos.sqlite` (registro independiente). No se guardan preferencias por persona, GPS, identificadores de voto ni vínculos entre contactos y conteos. El contacto es otra solicitud y formulario, no parte de la respuesta electoral. Los puntos del mapa son agregados por municipio (mínimo 5 para mostrar el marcador). Los otros reportes son conteos agregados; no se garantiza anonimato absoluto ante cruces externos.
-
-Para migrar datos locales existentes, detené el backend anterior y copiá ambas bases SQLite tras generar una copia consistente; no copies únicamente un archivo sqlite si hay escrituras WAL pendientes. No reemplaces un disco ya poblado sin respaldarlo. Para copias consistentes por base, ejecutá desde una shell del servicio `npm run backup` (crea carpeta fechada bajo `/var/data/backups`) o `npm run backup -- /var/data/backups/mi-copia`. Descargá y conservá esas copias cifradas fuera de Render; el mismo disco no es un respaldo ante pérdida del disco. Restaurá solo con el backend detenido y sin archivos WAL/SHM antiguos. La copia de cada base es independiente.
-
-## Desarrollo y pruebas
-`npm install` y `npm run dev` (genera .env local si falta). Si copiás .env.example, adaptá NODE_ENV=development, DATA_DIR=./data, FRONTEND_ORIGIN=http://localhost:5173, puerto 4000 y secretos nuevos. `npm run typecheck`, `npm run build`, `npm run test:smoke` (usa base temporal, nunca la real). El servidor escucha 0.0.0.0 para Render; en local no lo expongas a Internet.
-
-## Antes de una encuesta real
-Probá en staging con datos ficticios, confirma CORS, Swagger, persistencia tras reinicio, mapa, login y respaldo/restauración. No es una votación oficial ni una muestra representativa. No hay control de una respuesta por persona ni validación exhaustiva de municipios en el servidor (hay lista de departamentos y campos limitados); los límites por IP no eliminan duplicados. No habilites captura real de datos personales hasta documentar responsable, finalidad, retención, eliminación, consentimiento y controles de acceso; evalúa las obligaciones aplicables. El código no cifra por sí mismo el archivo SQLite ni ofrece gestión de solicitudes de eliminación. Nunca actives registro de cuerpos o encabezados Authorization. No publiques las bases ni las copias. 
-
-Documentación: https://render.com/docs/disks y https://render.com/docs/web-services
-# Backend-Encuesta
+## Límites y privacidad
+Render y Neon tienen cuotas, pausas de inactividad y condiciones que pueden cambiar; no garantizan disponibilidad permanente. Render Free puede tardar en arrancar; Neon puede suspender el cómputo al agotar cuota. Las pruebas y el despliegue real deben realizarse con tus credenciales. Antes de recolectar datos reales, revisá consentimiento, retención, controles contra duplicados, validación municipal del servidor y seguridad operativa. No se almacena GPS ni registros individuales de voto; la vista de contacto es independiente. El rate limit en memoria no es un mecanismo de voto único y se reinicia con la instancia.

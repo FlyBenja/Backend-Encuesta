@@ -2,14 +2,10 @@ services:
   - type: web
     name: encuesta-guatemala-api
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: encuesta-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
@@ -19,8 +15,8 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
-      - key: DATA_DIR
-        value: /var/data
+      - key: DATABASE_URL
+        sync: false
       - key: FRONTEND_ORIGIN
         sync: false
       - key: SWAGGER_ENABLED

@@ -1,9 +1,10 @@
+import { db } from '../config/database.js';
 import { Router } from 'express';
 import encuestaRoutes from '../modules/encuestas/encuestaRoutes.js';
 import authRoutes from '../modules/auth/authRoutes.js';
 import candidatoRoutes from '../modules/candidatos/candidatoRoutes.js';
 import reporteRoutes from '../modules/reportes/reporteRoutes.js';
 const router = Router();
-router.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
+router.get('/health', async (_req, res) => { try { await db.query('SELECT 1'); res.json({status:'ok'}); } catch { res.status(503).json({status:'unavailable'}); } });
 router.use(encuestaRoutes, authRoutes, candidatoRoutes, reporteRoutes);
 export default router;

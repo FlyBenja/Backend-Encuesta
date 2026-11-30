@@ -1,22 +1,24 @@
-// Prueba aislada: no modifica la base de datos de trabajo ni las credenciales locales.
+// Usar EXCLUSIVAMENTE una base PostgreSQL de prueba vacía, nunca la de producción.
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import pg from 'pg';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl || process.env.ALLOW_DISPOSABLE_TEST_DB !== 'yes') throw new Error('Definí TEST_DATABASE_URL de una base vacía de prueba y ALLOW_DISPOSABLE_TEST_DB=yes.');
+const check = new pg.Client({connectionString:testUrl});
+await check.connect();
+try { const r = await check.query("SELECT 1 FROM information_schema.schemata WHERE schema_name IN ('encuesta','contactos')"); if (r.rowCount) throw new Error('La base de prueba debe estar vacía: esquemas existentes.'); } finally { await check.end(); }
 const socket = createServer();
 socket.listen(0, '127.0.0.1');
 await once(socket, 'listening');
 const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
-const directory = await mkdtemp(join(tmpdir(), 'encuesta-smoke-'));
 const username = 'smoke-admin';
 const password = randomBytes(18).toString('hex');
 const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
-  env: { ...process.env, NODE_ENV: 'development', FRONTEND_ORIGIN: 'http://localhost:5173', PORT: String(port), DATA_DIR: directory, ADMIN_USER: username, ADMIN_PASSWORD: password, JWT_SECRET: randomBytes(32).toString('hex') },
+  env: { ...process.env, NODE_ENV: 'development', FRONTEND_ORIGIN: 'http://localhost:5173', PORT: String(port), DATABASE_URL: testUrl, ADMIN_USER: username, ADMIN_PASSWORD: password, JWT_SECRET: randomBytes(32).toString('hex') },
   stdio: 'inherit',
 });
 const base = `http://127.0.0.1:${port}`;
@@ -27,7 +29,7 @@ const call = async (route, method = 'GET', body, headers = {}) => fetch(base + r
 });
 try {
   let ready = false;
-  for (let i = 0; i < 80 && child.exitCode === null; i++) {
+  for (let i = 0; i < 240 && child.exitCode === null; i++) {
     try { if ((await call('/api/health')).ok) { ready = true; break; } } catch {}
     await pause(250);
   }
@@ -73,5 +75,5 @@ try {
   if (child.exitCode === null && child.signalCode === null) {
     const stopped = once(child, 'exit'); child.kill(); await stopped;
   }
-  await rm(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  console.log('La base desechable conserva datos ficticios. Eliminá la rama de prueba desde Neon.');
 }

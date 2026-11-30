@@ -1,6 +1,5 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
-import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 export const baseDir = fileURLToPath(new URL('../../', import.meta.url));
@@ -25,10 +24,13 @@ if (PROD && !allowedOrigins.size) throw new Error('Configurá FRONTEND_ORIGIN co
 if (process.env.RENDER_EXTERNAL_URL) allowedOrigins.add(origin(process.env.RENDER_EXTERNAL_URL));
 if (process.env.API_ORIGIN) allowedOrigins.add(origin(process.env.API_ORIGIN));
 if (!PROD) { allowedOrigins.add(`http://localhost:${PORT}`); allowedOrigins.add(`http://127.0.0.1:${PORT}`); }
-export const dataDir = path.resolve(baseDir, process.env.DATA_DIR || './data');
-if (PROD) {
-  if (dataDir !== '/var/data') throw new Error('Producción requiere DATA_DIR=/var/data y un disco persistente.');
-  const mounted = fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\n').some(line => line.split(' ')[4] === dataDir);
-  if (!mounted) throw new Error('No se detectó el disco montado en /var/data. Adjuntalo en Render antes de arrancar.');
-  fs.accessSync(dataDir, fs.constants.W_OK);
-}
+export const DATABASE_URL = process.env.DATABASE_URL || '';
+if (!DATABASE_URL) throw new Error('Configurá DATABASE_URL con la cadena PostgreSQL de Neon.');
+let dbUrl: URL;
+try { dbUrl = new URL(DATABASE_URL); } catch { throw new Error('DATABASE_URL inválida. Copiá la cadena completa de Neon.'); }
+if (dbUrl.hostname.toLowerCase() === 'host') throw new Error('Reemplazá DATABASE_URL de ejemplo por la cadena real de Neon.');
+if (!['postgres:', 'postgresql:'].includes(dbUrl.protocol) || !dbUrl.hostname || !dbUrl.username || dbUrl.pathname.length < 2) throw new Error('DATABASE_URL debe ser una URL PostgreSQL válida.');
+if (PROD && !['require','verify-ca','verify-full'].includes(dbUrl.searchParams.get('sslmode') || '')) throw new Error('DATABASE_URL requiere SSL en producción. Usá sslmode=require o verify-full.');
+// Verificar certificado y hostname en producción; no desactivar TLS.
+if (PROD) dbUrl.searchParams.set('sslmode', 'verify-full');
+export const connectionString = dbUrl.toString();
