@@ -17,7 +17,7 @@ const obj = (properties: object, required: string[]) => ({ type: 'object', prope
 const common = { '429': { description: 'Demasiadas solicitudes' }, '500': error('Error interno') };
 export const openapi = {
   openapi: '3.0.3',
-  info: { title: 'Encuesta Guatemala API', version: '2.3.0', description: 'API de encuesta independiente. Para probar rutas administrativas, ejecutá POST /admin/login, copiá token y usá Authorize (sin escribir Bearer). El frontend y Swagger utilizan Authorization: Bearer. Los reportes contienen resultados agregados, no preferencias identificables.' },
+  info: { title: 'Encuesta Guatemala API', version: '2.5.0', description: 'API de encuesta independiente. Para probar rutas administrativas, ejecutá POST /admin/login, copiá token y usá Authorize (sin escribir Bearer). El frontend y Swagger utilizan Authorization: Bearer. Los reportes contienen resultados agregados, no preferencias identificables.' },
   servers: [{ url: '/api', description: 'Servidor actual' }],
   tags: ['Sistema', 'Autenticación', 'Encuestas', 'Candidatos', 'Reportes'].map(name => ({ name })),
   paths: {
@@ -52,7 +52,8 @@ export const openapi = {
       Contact: obj({ firstName: str(80), lastName: str(100), address: str(200), neighborhood: str(100), phone: { type: 'string', pattern: '^\\+?[0-9\\s-]{8,18}$' } }, ['firstName','lastName','address','neighborhood','phone']),
       CandidateCount: obj({ id, name: str(90), active: { type: 'integer', enum: [0,1] }, total: count }, ['id','name','active','total']),
       MunicipalityCount: obj({ department: dep, municipality: str(100), total: count }, ['department','municipality','total']), DepartmentCount: obj({ department: dep, total: count }, ['department','total']),
-      Stats: obj({ total: count, byCandidate: array('CandidateCount'), byMunicipality: array('MunicipalityCount'), byDepartment: array('DepartmentCount'), contactCount: count, minimumMapCount: { type: 'integer', example: 5 } }, ['total','byCandidate','byMunicipality','byDepartment','contactCount','minimumMapCount']),
+      MunicipalityCandidateCount: obj({ department: dep, municipality: str(100), candidateId: id, total: { type: 'integer', minimum: 5 } }, ['department','municipality','candidateId','total']),
+      Stats: obj({ total: count, byCandidate: array('CandidateCount'), byMunicipality: array('MunicipalityCount'), byMunicipalityCandidate: array('MunicipalityCandidateCount'), byDepartment: array('DepartmentCount'), contactCount: count, minimumMapCount: { type: 'integer', example: 5 } }, ['total','byCandidate','byMunicipality','byMunicipalityCandidate','byDepartment','contactCount','minimumMapCount']),
     },
   },
 };

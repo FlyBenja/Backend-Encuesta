@@ -27,11 +27,15 @@ router.get('/admin/stats', auth, async (req, res) => {
     const total = byCandidate.reduce((sum,c)=>sum+c.total,0);
     const {rows: byMunicipality} = await client.query(`SELECT t.department,t.municipality,SUM(t.total)::float8 AS total
       FROM encuesta.tallies t ${condition} GROUP BY t.department,t.municipality HAVING SUM(t.total)>=5 ORDER BY t.department,t.municipality`,params);
+    // Solo grupos municipales con al menos cinco respuestas por opción.
+    const {rows: byMunicipalityCandidate} = await client.query(`SELECT t.department,t.municipality,t.candidate_id AS "candidateId",SUM(t.total)::float8 AS total
+      FROM encuesta.tallies t ${condition} GROUP BY t.department,t.municipality,t.candidate_id
+      HAVING SUM(t.total)>=5 ORDER BY t.department,t.municipality,t.candidate_id`,params);
     const {rows: byDepartment} = await client.query(`SELECT t.department,SUM(t.total)::float8 AS total
       FROM encuesta.tallies t ${condition} GROUP BY t.department ORDER BY t.department`,params);
     const {rows: [contacts]} = await client.query<{total:number}>('SELECT COUNT(*)::float8 AS total FROM contactos.contacts');
     await client.query('COMMIT');
-    res.json({total,byCandidate,byMunicipality,byDepartment,contactCount:contacts.total,minimumMapCount:5});
+    res.json({total,byCandidate,byMunicipality,byMunicipalityCandidate,byDepartment,contactCount:contacts.total,minimumMapCount:5});
   } catch (err) { await client.query('ROLLBACK').catch(()=>undefined); throw err; }
   finally { client.release(); }
 });

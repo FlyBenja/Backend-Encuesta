@@ -81,6 +81,12 @@ try {
   assert.equal((await call('/api/contacts','POST',contact)).status,201);
   const stats=await (await call('/api/admin/stats','GET',undefined,auth)).json();
   assert.equal(stats.total,5); assert.equal(stats.byMunicipality[0].total,5); assert.equal(stats.contactCount,1);
+  assert.deepEqual(stats.byMunicipalityCandidate,[{department:"Guatemala",municipality:"Guatemala",candidateId:id,total:5}]);
+  const second=await (await call("/api/admin/candidates","POST",{name:"Opción B ficticia"},auth)).json();
+  assert.equal((await call("/api/survey","POST",{...survey,candidateId:second.id})).status,201);
+  const small=await (await call("/api/admin/stats","GET",undefined,auth)).json();
+  assert.ok(!small.byMunicipalityCandidate.some(p=>p.candidateId===second.id));
+  assert.equal(small.byMunicipality[0].total,6);
   assert.equal((await call('/api/admin/logout','POST',undefined,auth)).status,200);
   assert.equal((await call('/api/admin/me','GET',undefined,auth)).status,401);
   assert.equal((await call('/api/admin/logout','POST',undefined,web)).status,200);

@@ -51,3 +51,9 @@ Swagger incluye PUT /admin/candidates/{id} (JSON name) y DELETE /admin/candidate
 
 ## Actualización v2.3 — formulario único
 Un solo formulario visible y botón «Enviar respuesta», ubicación general reutilizada y contacto opcional (todos los campos o ninguno). La confirmación describe ambos usos y la consulta local de ubicación. El navegador puede pedir permiso al marcarla, si los límites geográficos están disponibles; si se deniega, se continúa manualmente. No se transmiten coordenadas ni se relacionan los contactos con opciones electorales. Dos peticiones independientes: primero encuesta y, si fue confirmada, contacto opcional. Si falla el contacto, se informa que la encuesta se registró y que el contacto no está confirmado; no se reenvía el voto. Si se pierde la respuesta HTTP del servidor, no se puede garantizar que el envío no haya sido aplicado; no hay reintentos automáticos ni garantía de idempotencia. No hay cambios de tablas ni variables de entorno. Netlify permite geolocation=(self) para el cálculo local. Probar con datos ficticios: permiso concedido/denegado, contacto vacío/completo, fallo de contacto, F5 admin y mapa.
+
+## Versión 2.5.0
+- Mapa por opción con colores estables a partir del ID; se muestran grupos de al menos cinco respuestas por municipio y opción. Los grupos menores no generan marcadores individuales. Un total municipal agregado sin desglose puede verse en gris.
+- El modo de prueba muestra dos opciones ficticias, sin escribir datos.
+- Ubicación opcional del navegador con reintento explícito y diagnóstico de permisos. Solo se usa localmente para sugerir municipio. No se transmiten coordenadas ni se crean vínculos con datos personales.
+- Desplegar primero el backend y luego el frontend; no se requieren migraciones ni nuevas variables de entorno.
