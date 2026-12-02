@@ -1,6 +1,6 @@
 {
   "name": "encuesta-guatemala-backend",
-  "version": "2.5.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,8 @@
     "predev": "npm run setup",
     "db:init": "tsx src/database/runDatabase.ts",
     "predb:init": "npm run setup",
-    "test:smoke": "node scripts/smoke-test.mjs"
+    "test:smoke": "node scripts/smoke-test.mjs",
+    "test:schema": "node --import tsx scripts/test-schema.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
