@@ -1,4 +1,4 @@
-# Backend Encuesta Guatemala v2.1 — Render Free + PostgreSQL
+# Backend Encuesta Guatemala v2.3 — Render Free + PostgreSQL
 
 Node.js 22, Express 5, TypeScript, pg (node-postgres), JWT Bearer, Swagger/OpenAPI. No requiere SQLite, disco ni servidor MySQL. La base vive fuera de Render; los resultados son conteos agregados, y los contactos voluntarios no se vinculan a preferencias. Se usan dos esquemas de PostgreSQL en una base (separación lógica, no aislamiento de permisos).
 
@@ -34,4 +34,20 @@ SWAGGER_ENABLED=true
 `npm install --include=dev`, `npm run setup`, completá `.env` con una cadena de una base de desarrollo (no producción) y `npm run dev`. `npm run typecheck`, `npm run build`. `npm run db:init` inicializa tablas sin iniciar HTTP. Para smoke test, creá una base/rama desechable vacía distinta de producción: `TEST_DATABASE_URL='postgresql://...' ALLOW_DISPOSABLE_TEST_DB=yes npm run test:smoke` (Git Bash). El script se niega a probar si los esquemas ya existen y conserva datos ficticios en esa rama; eliminá la rama cuando termines. No migra automáticamente registros de SQLite ni borra las bases antiguas; respaldate si tenés datos locales. Para respaldos PostgreSQL usá pg_dump con conexión directa (sin pooler) en un equipo seguro y guardá el archivo cifrado fuera de Render. No guardar backups en el disco temporal del servicio.
 
 ## Límites y privacidad
-Render y Neon tienen cuotas, pausas de inactividad y condiciones que pueden cambiar; no garantizan disponibilidad permanente. Render Free puede tardar en arrancar; Neon puede suspender el cómputo al agotar cuota. Las pruebas y el despliegue real deben realizarse con tus credenciales. Antes de recolectar datos reales, revisá consentimiento, retención, controles contra duplicados, validación municipal del servidor y seguridad operativa. No se almacena GPS ni registros individuales de voto; la vista de contacto es independiente. El rate limit en memoria no es un mecanismo de voto único y se reinicia con la instancia.
+Render y Neon tienen cuotas, pausas de inactividad y condiciones que pueden cambiar; no garantizan disponibilidad permanente. Render Free puede tardar en arrancar; Neon puede suspender el cómputo al agotar cuota. Las pruebas y el despliegue real deben realizarse con tus credenciales. Antes de recolectar datos reales, revisá consentimiento, retención, controles contra duplicados, validación municipal del servidor y seguridad operativa. No se almacena GPS ni registros individuales de voto; el registro opcional de contacto usa un envío HTTP independiente, aunque la interfaz tiene un solo botón y una confirmación explícita común. El rate limit en memoria no es un mecanismo de voto único y se reinicia con la instancia.
+
+## Actualización v2.2 — opciones y esquemas
+No se requiere reiniciar ni borrar la base. En Neon > Tables, seleccioná `encuesta` en el desplegable de esquema para ver admins, candidates, tallies y revoked_tokens; seleccioná `contactos` para ver contacts. El esquema public puede estar vacío. En SQL Editor, verificá con:
+
+```sql
+SELECT table_schema, table_name FROM information_schema.tables
+WHERE table_schema IN ('encuesta','contactos')
+AND table_type = 'BASE TABLE' ORDER BY table_schema, table_name;
+```
+
+El inicio registra que PostgreSQL y ambos esquemas se inicializaron. El backend crea tablas faltantes sin borrar las existentes. La tabla contactos.contacts almacena los datos personales sin candidato ni ID compartido. Los resultados viven en encuesta.tallies.
+
+Swagger incluye PUT /admin/candidates/{id} (JSON name) y DELETE /admin/candidates/{id} (sin cuerpo), ambos con JWT. Los nombres se editan únicamente como corrección del mismo candidato; la eliminación de opciones con respuestas se rechaza con 409, para conservar conteos. Se permite desactivarlas. No hace falta cambiar variables de entorno ni contratar un plan de pago.
+
+## Actualización v2.3 — formulario único
+Un solo formulario visible y botón «Enviar respuesta», ubicación general reutilizada y contacto opcional (todos los campos o ninguno). La confirmación describe ambos usos y la consulta local de ubicación. El navegador puede pedir permiso al marcarla, si los límites geográficos están disponibles; si se deniega, se continúa manualmente. No se transmiten coordenadas ni se relacionan los contactos con opciones electorales. Dos peticiones independientes: primero encuesta y, si fue confirmada, contacto opcional. Si falla el contacto, se informa que la encuesta se registró y que el contacto no está confirmado; no se reenvía el voto. Si se pierde la respuesta HTTP del servidor, no se puede garantizar que el envío no haya sido aplicado; no hay reintentos automáticos ni garantía de idempotencia. No hay cambios de tablas ni variables de entorno. Netlify permite geolocation=(self) para el cálculo local. Probar con datos ficticios: permiso concedido/denegado, contacto vacío/completo, fallo de contacto, F5 admin y mapa.

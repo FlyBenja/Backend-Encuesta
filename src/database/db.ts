@@ -41,6 +41,7 @@ export async function initializeDatabase() {
       console.info('Administrador sincronizado desde el entorno');
     }
     await client.query('COMMIT');
+    console.info('PostgreSQL listo: esquemas encuesta y contactos inicializados.');
   } catch (err) { await client.query('ROLLBACK').catch(() => undefined); throw err; }
   finally { client.release(); }
 }

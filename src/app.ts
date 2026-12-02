@@ -20,7 +20,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
   if (origin && !allowedOrigins.has(origin)) { res.status(403).json({ error: 'Origen no autorizado' }); return; }
   if (origin) {
     res.set('Access-Control-Allow-Origin', origin);
-    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
     res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.set('Access-Control-Max-Age', '600');
   }

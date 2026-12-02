@@ -26,4 +26,30 @@ router.patch('/admin/candidates/:id', auth, async (req, res) => {
   if (!result.rowCount) return error(res, 'Opción no encontrada', 404);
   res.json({ id, active: parsed.data.active });
 });
+// Se permite editar el nombre como corrección, sin cambiar el identificador histórico.
+router.put('/admin/candidates/:id', auth, async (req, res) => {
+  const id = Number(req.params.id);
+  const parsed = z.object({ name: text(90) }).strict().safeParse(req.body);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647 || !parsed.success) return error(res, 'Solicitud inválida');
+  try {
+    const result = await db.query('UPDATE encuesta.candidates SET name = $1 WHERE id = $2 RETURNING id,name,active', [parsed.data.name, id]);
+    if (!result.rowCount) return error(res, 'Opción no encontrada', 404);
+    res.json(result.rows[0]);
+  } catch (err) {
+    if (typeof err === 'object' && err && 'code' in err && err.code === '23505') return error(res, 'Ya existe una opción con ese nombre', 409);
+    throw err;
+  }
+});
+router.delete('/admin/candidates/:id', auth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return error(res, 'Identificador inválido');
+  try {
+    const result = await db.query('DELETE FROM encuesta.candidates WHERE id = $1', [id]);
+    if (!result.rowCount) return error(res, 'Opción no encontrada', 404);
+    res.json({ ok: true });
+  } catch (err) {
+    if (typeof err === 'object' && err && 'code' in err && err.code === '23503') return error(res, 'La opción tiene respuestas registradas. Desactivala para conservar el historial.', 409);
+    throw err;
+  }
+});
 export default router;
