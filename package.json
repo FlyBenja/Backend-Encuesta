@@ -13,7 +13,8 @@
     "db:init": "tsx src/database/runDatabase.ts",
     "predb:init": "npm run setup",
     "test:smoke": "node scripts/smoke-test.mjs",
-    "test:schema": "node --import tsx scripts/test-schema.mjs"
+    "test:schema": "node --import tsx scripts/test-schema.mjs",
+    "test:territory": "node --experimental-strip-types scripts/test-territory.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

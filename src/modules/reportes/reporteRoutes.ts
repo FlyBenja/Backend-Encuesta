@@ -1,6 +1,7 @@
 import { db } from '../../config/database.js';
 import { auth } from '../../middlewares/authMiddleware.js';
 import { Router } from 'express';
+import { classify, loadRegions, countBand, neighborhoodLabel, MIN_COUNT } from '../geografia/territory.js';
 import { error } from '../../utils/http.js';
 const router = Router();
 router.get('/admin/stats', auth, async (req, res) => {
@@ -22,5 +23,30 @@ router.get('/admin/stats', auth, async (req, res) => {
     res.json({total,byCandidate,contactCount:contacts.total});
   } catch (err) { await client.query('ROLLBACK').catch(()=>undefined); throw err; }
   finally { client.release(); }
+});
+// Reportes separados, sin candidato, domicilios ni coordenadas en la respuesta.
+router.get('/admin/territories', auth, async (req,res)=>{
+  if(Object.keys(req.query).length)return error(res,'No se admiten filtros en esta ruta');
+  const votes = await db.query<{department:string;municipality:string;total:number}>(`SELECT department_name AS department, municipality_name AS municipality,total::float8 FROM encuesta.territory_totals`);
+  let regions;
+  try{regions=await loadRegions();}catch{return error(res,'No se pudo cargar la cartografía municipal. Reintentá más tarde.',503);}
+  const groups = new Map<string,{department:string;municipality:string;total:number;neighborhoods:Map<string,number>}>();
+  // Lectura paginada, solo columnas necesarias. El nombre declarado no se toma como límite cartográfico.
+  let last=0;
+  while(true){
+    const {rows}=await db.query<{id:number;latitude:number;longitude:number;neighborhood:string}>(`SELECT id,latitude,longitude,neighborhood FROM contactos.contacts WHERE id>$1 AND latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY id LIMIT 1000`,[last]);
+    if(!rows.length)break;
+    for(const row of rows){last=row.id;const region=classify(regions,row.latitude,row.longitude);if(!region)continue;
+      const key=JSON.stringify([region.department,region.municipality]);let group=groups.get(key);
+      if(!group){group={...region,total:0,neighborhoods:new Map()};groups.set(key,group);}
+      group.total++;
+      const name=neighborhoodLabel(row.neighborhood);if(name)group.neighborhoods.set(name,(group.neighborhoods.get(name)||0)+1);
+    }
+    if(rows.length<1000)break;
+  }
+  const participation=votes.rows.flatMap(({department,municipality,total}:{department:string;municipality:string;total:number})=>{const band=countBand(total);return band?[{department,municipality,...band}]:[];});
+  const contacts=[...groups.values()].flatMap(({department,municipality,total,neighborhoods})=>{const band=countBand(total);return band?[{department,municipality,...band,neighborhoods:[...neighborhoods].flatMap(([name,n])=>{const b=countBand(n);return b?[{name,...b}]:[];})}]:[];});
+  const catalog = [...new Map(regions.map(({department,municipality})=>[JSON.stringify([department,municipality]),{department,municipality}])).values()];
+  res.json({minimumCount:MIN_COUNT,catalog,participation,contacts});
 });
 export default router;

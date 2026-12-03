@@ -22,12 +22,14 @@ export const unifiedSurveySchema = z.object({
   candidateId: z.number().int().positive().max(2147483647),
   consentSurvey: z.literal(true),
   contact: contactSchema.optional(),
+  consentTerritory: z.literal(true).optional(),
   coordinates: coordinatesSchema.optional(),
   consentLocation: z.boolean().optional()
 }).strict()
   .refine(value => value.coordinates ? value.consentLocation === true : value.consentLocation !== true, {
     message: 'La ubicación requiere autorización expresa y ambas coordenadas', path: ['consentLocation']
   })
+  .refine(value => !value.consentTerritory || !!value.coordinates, { message: 'El conteo territorial requiere ubicación autorizada' })
   .refine(value => value.contact || (!value.coordinates && value.consentLocation !== true), {
     message: 'Los datos de contacto son obligatorios si enviás ubicación', path: ['contact']
   });

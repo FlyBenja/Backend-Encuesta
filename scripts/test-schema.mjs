@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import {surveySchema,contactSubmissionSchema} from '../src/modules/encuestas/encuestaSchema.ts';
+import {surveySchema,contactSubmissionSchema,unifiedSurveySchema} from '../src/modules/encuestas/encuestaSchema.ts';
 const survey={candidateId:1,consentSurvey:true};
 const contact={consentContact:true,contact:{firstName:'Prueba',lastName:'Ficticia',address:'Ficticia',neighborhood:'Ficticia',phone:'12345678'}};
 const coordinates={latitude:14.150729753006619,longitude:-90.03669400523114};
 const checks=[
+ [unifiedSurveySchema,survey,true],
+ [unifiedSurveySchema,{...survey,contact:contact.contact,coordinates,consentLocation:true,consentTerritory:true},true],
+ [unifiedSurveySchema,{...survey,consentTerritory:true},false],
+ [unifiedSurveySchema,{...survey,coordinates,consentLocation:true,consentTerritory:true},false],
+ [unifiedSurveySchema,{...survey,contact:contact.contact,coordinates,consentTerritory:true},false],
+ [unifiedSurveySchema,{...survey,contact:contact.contact,coordinates,consentLocation:true},true],
+
  [surveySchema,survey,true], [surveySchema,{...survey,coordinates},false], [surveySchema,{...survey,department:'Guatemala'},false], [surveySchema,{...survey,contact:contact.contact},false], [surveySchema,{...survey,consentSurvey:false},false], [surveySchema,{...survey,candidateId:2147483648},false],
  [contactSubmissionSchema,contact,true], [contactSubmissionSchema,{...contact,coordinates,consentLocation:true},true], [contactSubmissionSchema,{...contact,coordinates:{latitude:0,longitude:0},consentLocation:true},true],
  [contactSubmissionSchema,{...contact,coordinates},false], [contactSubmissionSchema,{...contact,coordinates,consentLocation:false},false], [contactSubmissionSchema,{...contact,consentLocation:true},false], [contactSubmissionSchema,{...contact,candidateId:1},false], [contactSubmissionSchema,{...contact,municipality:'Guatemala'},false], [contactSubmissionSchema,{...contact,consentContact:false},false],

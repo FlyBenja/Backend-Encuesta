@@ -1,14 +1,17 @@
 import { db } from '../../config/database.js';
-import { surveySchema, contactSubmissionSchema, unifiedSurveySchema } from './encuestaSchema.js';
+import { contactSubmissionSchema, unifiedSurveySchema } from './encuestaSchema.js';
 import { rateLimit } from 'express-rate-limit';
 import { Router } from 'express';
+import { locateTerritory } from '../geografia/territory.js';
 import { error } from '../../utils/http.js';
 const router = Router();
 const surveyLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: {error:'Demasiadas solicitudes. Intentá más tarde.'} });
 router.post('/survey', surveyLimiter, async (req, res) => {
   const parsed = unifiedSurveySchema.safeParse(req.body);
   if (!parsed.success) return error(res, 'Revisá los campos de la encuesta, el consentimiento o los datos opcionales de contacto');
-  const { candidateId, contact, coordinates } = parsed.data;
+  const { candidateId, contact, coordinates, consentTerritory } = parsed.data;
+  // Solo conteo global por municipio, sin candidato, contacto ni identificadores comunes.
+  const territory = consentTerritory && coordinates ? await locateTerritory(coordinates.latitude, coordinates.longitude).catch(()=>null) : null;
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -26,6 +29,8 @@ router.post('/survey', surveyLimiter, async (req, res) => {
           coordinates?.latitude ?? null, coordinates?.longitude ?? null,
         ]);
     }
+    if (territory) await client.query(`INSERT INTO encuesta.territory_totals AS t (department_name,municipality_name,total)
+      VALUES ($1,$2,1) ON CONFLICT (department_name,municipality_name) DO UPDATE SET total=t.total+1`, [territory.department,territory.municipality]);
     await client.query('COMMIT');
     res.status(201).json({message: contact ? 'Respuesta y contacto registrados' : 'Respuesta de encuesta registrada'});
   } catch (err) {

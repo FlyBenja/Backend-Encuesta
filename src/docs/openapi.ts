@@ -15,7 +15,7 @@ const obj = (properties: object, required: string[]) => ({ type: 'object', prope
 const common = { '429': { description: 'Demasiadas solicitudes' }, '500': error('Error interno') };
 export const openapi = {
   openapi: '3.0.3',
-  info: { title: 'Encuesta Guatemala API', version: '3.0.0', description: 'API de encuesta independiente. Para probar rutas administrativas, ejecutá POST /admin/login, copiá token y usá Authorize (sin escribir Bearer). El frontend y Swagger utilizan Authorization: Bearer. Los reportes contienen resultados agregados, no preferencias identificables.' },
+  info: { title: 'Encuesta Guatemala API', version: '3.1.0', description: 'API de encuesta independiente. Para probar rutas administrativas, ejecutá POST /admin/login, copiá token y usá Authorize (sin escribir Bearer). El frontend y Swagger utilizan Authorization: Bearer. Los reportes contienen resultados agregados, no preferencias identificables.' },
   servers: [{ url: '/api', description: 'Servidor actual' }],
   tags: ['Sistema', 'Autenticación', 'Encuestas', 'Candidatos', 'Reportes'].map(name => ({ name })),
   paths: {
@@ -35,6 +35,7 @@ export const openapi = {
       put: { tags: ['Candidatos'], summary: 'Corregir nombre de opción', security: secured, parameters: [{ name: 'id', in: 'path', required: true, schema: id }], requestBody: body('CandidateInput'), responses: { '200': success('Opción actualizada', 'Candidate'), '400': error('Solicitud inválida'), '404': error('Opción no encontrada'), '409': error('Nombre duplicado'), ...authErrors, ...common } },
       delete: { tags: ['Candidatos'], summary: 'Eliminar opción sin respuestas', security: secured, parameters: [{ name: 'id', in: 'path', required: true, schema: id }], responses: { '200': success('Opción eliminada', 'Ok'), '400': error('Solicitud inválida'), '404': error('Opción no encontrada'), '409': error('Opción con respuestas; desactivar en su lugar'), ...authErrors, ...common } },
     },
+    '/admin/territories': { get: { tags: ['Reportes'], summary: 'Estadísticas territoriales agregadas', security: secured, responses: { '200': { description: 'Conteos municipales y contactos por zonas en rangos; grupos menores de diez ocultos' }, '503': error('Cartografía no disponible'), ...authErrors, ...common } } },
     '/admin/stats': { get: { tags: ['Reportes'], summary: 'Consultar conteos agregados', security: secured, parameters: [ { name: 'candidateId', in: 'query', schema: id } ], responses: { '200': success('Resultados agregados', 'Stats'), '400': error('Filtro inválido'), ...authErrors, ...common } } },
   },
   components: {
@@ -46,7 +47,7 @@ export const openapi = {
       Token: obj({ username: str(80), token: { type: 'string' }, tokenType: { type: 'string', example: 'Bearer' }, expiresIn: { type: 'integer', example: 28800, description: 'Segundos' } }, ['username','token','tokenType','expiresIn']),
       PublicCandidate: obj({ id, name: str(90) }, ['id','name']), Candidate: obj({ id, name: str(90), active: { type: 'integer', enum: [0,1] } }, ['id','name','active']), CandidateInput: obj({ name: { ...str(90), example: 'Opción de prueba' } }, ['name']), ActiveInput: obj({ active: { type: 'boolean' } }, ['active']), ActiveResult: obj({ id, active: { type: 'boolean' } }, ['id','active']),
       Survey: obj({ candidateId: id, consentSurvey: { type: 'boolean', enum: [true] } }, ['candidateId','consentSurvey']),
-      UnifiedSurvey: obj({ candidateId: id, consentSurvey: { type: 'boolean', enum: [true] }, contact: ref('Contact'), coordinates: ref('Coordinates'), consentLocation: { type: 'boolean', description: 'Debe ser true si se incluyen coordenadas' } }, ['candidateId','consentSurvey']),
+      UnifiedSurvey: obj({ candidateId: id, consentSurvey: { type: 'boolean', enum: [true] }, consentTerritory: {type:'boolean',enum:[true]}, contact: ref('Contact'), coordinates: ref('Coordinates'), consentLocation: { type: 'boolean', description: 'Debe ser true si se incluyen coordenadas' } }, ['candidateId','consentSurvey']),
       ContactSubmission: obj({ consentContact: { type: 'boolean', enum: [true] }, contact: ref('Contact'), coordinates: ref('Coordinates'), consentLocation: { type: 'boolean', description: 'Debe ser true si se incluyen coordenadas' } }, ['consentContact','contact']),
       Coordinates: obj({ latitude: {type:'number', format:'double', minimum:-90, maximum:90}, longitude: {type:'number', format:'double', minimum:-180, maximum:180} }, ['latitude','longitude']),
       Contact: obj({ firstName: str(80), lastName: str(100), address: str(200), neighborhood: str(100), phone: { type: 'string', pattern: '^\\+?[0-9\\s-]{8,18}$' } }, ['firstName','lastName','address','neighborhood','phone']),
