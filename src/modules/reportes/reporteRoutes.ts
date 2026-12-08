@@ -34,13 +34,13 @@ router.get('/admin/territories', auth, async (req,res)=>{
   // Lectura paginada, solo columnas necesarias. El nombre declarado no se toma como límite cartográfico.
   let last=0;
   while(true){
-    const {rows}=await db.query<{id:number;latitude:number;longitude:number;neighborhood:string}>(`SELECT id,latitude,longitude,neighborhood FROM contactos.contacts WHERE id>$1 AND latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY id LIMIT 1000`,[last]);
+    const {rows}=await db.query<{id:number;latitude:number;longitude:number;neighborhood:string;catalog_department:string|null;catalog_municipality:string|null;catalog_name:string|null}>(`SELECT c.id,c.latitude,c.longitude,c.neighborhood,n.department AS catalog_department,n.municipality AS catalog_municipality,n.name AS catalog_name FROM contactos.contacts c LEFT JOIN contactos.neighborhood_catalog n ON n.id=c.neighborhood_id WHERE c.id>$1 AND c.latitude IS NOT NULL AND c.longitude IS NOT NULL ORDER BY c.id LIMIT 1000`,[last]);
     if(!rows.length)break;
     for(const row of rows){last=row.id;const region=classify(regions,row.latitude,row.longitude);if(!region)continue;
       const key=JSON.stringify([region.department,region.municipality]);let group=groups.get(key);
       if(!group){group={...region,total:0,neighborhoods:new Map()};groups.set(key,group);}
       group.total++;
-      const name=neighborhoodLabel(row.neighborhood);if(name)group.neighborhoods.set(name,(group.neighborhoods.get(name)||0)+1);
+      const name=row.catalog_name ? (row.catalog_department===region.department && row.catalog_municipality===region.municipality ? neighborhoodLabel(row.catalog_name) : null) : (row.neighborhood==='Sin barrio registrado' ? null : neighborhoodLabel(row.neighborhood));if(name)group.neighborhoods.set(name,(group.neighborhoods.get(name)||0)+1);
     }
     if(rows.length<1000)break;
   }

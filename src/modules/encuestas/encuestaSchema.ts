@@ -1,7 +1,7 @@
 import { z } from 'zod';
 export const text = (max: number) => z.string().trim().min(1).max(max);
 export const contactSchema = z.object({
-  firstName: text(80), lastName: text(100), address: text(200), neighborhood: text(100),
+  firstName: text(80), lastName: text(100), address: text(200), neighborhood: text(100), neighborhoodId: z.number().int().positive().max(2147483647).optional(),
   phone: z.string().trim().regex(/^\+?[0-9\s-]{8,18}$/, 'Número telefónico inválido')
 }).strict();
 export const coordinatesSchema = z.object({

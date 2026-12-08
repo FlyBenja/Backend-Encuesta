@@ -4,6 +4,10 @@ const survey={candidateId:1,consentSurvey:true};
 const contact={consentContact:true,contact:{firstName:'Prueba',lastName:'Ficticia',address:'Ficticia',neighborhood:'Ficticia',phone:'12345678'}};
 const coordinates={latitude:14.150729753006619,longitude:-90.03669400523114};
 const checks=[
+ [unifiedSurveySchema,{...survey,contact:{...contact.contact,neighborhoodId:2}},true],
+ [unifiedSurveySchema,{...survey,contact:{...contact.contact,neighborhoodId:0}},false],
+ [unifiedSurveySchema,{...survey,contact:{...contact.contact,neighborhoodId:'2'}},false],
+ [unifiedSurveySchema,{...survey,neighborhoodId:2},false],
  [unifiedSurveySchema,survey,true],
  [unifiedSurveySchema,{...survey,contact:contact.contact,coordinates,consentLocation:true,consentTerritory:true},true],
  [unifiedSurveySchema,{...survey,consentTerritory:true},false],
