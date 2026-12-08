@@ -70,23 +70,25 @@ try {
   assert.equal(preflight.status,204); assert.match(preflight.headers.get('access-control-allow-methods'),/DELETE/);
   assert.equal((await call(`/api/admin/candidates/${extraId}`,'DELETE',undefined,auth)).status,200);
   assert.equal((await call(`/api/admin/candidates/${extraId}`,'DELETE',undefined,auth)).status,404);
-  const survey={candidateId:id,consentSurvey:true};
+  const places=await (await call('/api/municipalities')).json();
+  assert.ok(Array.isArray(places)&&places.length>=340);
+  const place=places.find(p=>p.department==='El Progreso'&&p.municipality==='Guastatoya');assert.ok(place);
+  const area=await call('/api/admin/neighborhoods','POST',{...place,name:'Barrio Ficticio'},auth);assert.equal(area.status,201);
+  const neighborhoodId=(await area.json()).id;
+  const survey={candidateId:id,consentSurvey:true,territory:{...place,neighborhoodId}};
   assert.equal((await call('/api/survey','POST',{...survey,contact:{firstName:'No debe aceptarse'}})).status,400);
   assert.equal((await call('/api/survey','POST',{...survey,latitude:14.6,longitude:-90.5})).status,400);
   for(let i=0;i<5;i++) assert.equal((await call('/api/survey','POST',survey)).status,201);
   assert.equal((await call(`/api/admin/candidates/${id}`,'DELETE',undefined,auth)).status,409);
-  const contact={consentContact:true,contact:{firstName:'Prueba',lastName:'Ficticia',address:'Dirección ficticia',neighborhood:'Barrio ficticio',phone:'12345678'}};
-  const coordinates={latitude:14.150729753006619,longitude:-90.03669400523114};
+  const contact={consentContact:true,contact:{firstName:'Prueba',lastName:'Ficticia',phone:'12345678',territory:{...place,neighborhoodId}}};
   assert.equal((await call('/api/contacts','POST',{...contact,candidateId:id})).status,400);
-  assert.equal((await call('/api/contacts','POST',{...contact,coordinates})).status,400);
-  assert.equal((await call('/api/contacts','POST',{...contact,coordinates:{latitude:91,longitude:0},consentLocation:true})).status,400);
-  assert.equal((await call('/api/contacts','POST',{...contact,coordinates:{latitude:14},consentLocation:true})).status,400);
+  assert.equal((await call('/api/contacts','POST',{...contact,coordinates:{latitude:14,longitude:-90}})).status,400);
   assert.equal((await call('/api/contacts','POST',contact)).status,201);
-  assert.equal((await call('/api/contacts','POST',{...contact,coordinates,consentLocation:true})).status,201);
+  assert.equal((await call('/api/contacts','POST',contact)).status,201);
   const stored = new pg.Client({connectionString:testUrl}); await stored.connect();
   try {
     const {rows}=await stored.query('SELECT latitude,longitude FROM contactos.contacts ORDER BY id');
-    assert.deepEqual(rows,[{latitude:null,longitude:null},coordinates]);
+    assert.deepEqual(rows,[{latitude:null,longitude:null},{latitude:null,longitude:null}]);
     const columns=await stored.query("SELECT column_name FROM information_schema.columns WHERE table_schema='encuesta' AND table_name='tallies' ORDER BY column_name");
     assert.deepEqual(columns.rows.map(r=>r.column_name),['candidate_id','total']);
   } finally {await stored.end();}

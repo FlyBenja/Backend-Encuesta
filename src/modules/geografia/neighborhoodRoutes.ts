@@ -15,6 +15,9 @@ router.get('/admin/neighborhoods', auth, async (_req,res)=>{
   const {rows}=await db.query(`SELECT ${columns} FROM contactos.neighborhood_catalog ORDER BY department,municipality,name`);
   res.json(rows);
 });
+router.get('/municipalities', async (_req,res)=>{
+  try { const regions=await loadRegions(); res.json([...new Map(regions.map(({department,municipality})=>[JSON.stringify([department,municipality]),{department,municipality}])).values()]); } catch {return error(res,'Catálogo municipal no disponible.',503);}
+});
 router.get('/admin/municipalities', auth, async (_req,res)=>{
   try {
     const regions=await loadRegions();

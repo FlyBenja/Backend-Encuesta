@@ -34,9 +34,9 @@ router.get('/admin/territories', auth, async (req,res)=>{
   // Lectura paginada, solo columnas necesarias. El nombre declarado no se toma como límite cartográfico.
   let last=0;
   while(true){
-    const {rows}=await db.query<{id:number;latitude:number;longitude:number;neighborhood:string;catalog_department:string|null;catalog_municipality:string|null;catalog_name:string|null}>(`SELECT c.id,c.latitude,c.longitude,c.neighborhood,n.department AS catalog_department,n.municipality AS catalog_municipality,n.name AS catalog_name FROM contactos.contacts c LEFT JOIN contactos.neighborhood_catalog n ON n.id=c.neighborhood_id WHERE c.id>$1 AND c.latitude IS NOT NULL AND c.longitude IS NOT NULL ORDER BY c.id LIMIT 1000`,[last]);
+    const {rows}=await db.query<{id:number;latitude:number|null;longitude:number|null;declared_department:string|null;declared_municipality:string|null;neighborhood:string;catalog_department:string|null;catalog_municipality:string|null;catalog_name:string|null}>(`SELECT c.id,c.latitude,c.longitude,c.declared_department,c.declared_municipality,c.neighborhood,n.department AS catalog_department,n.municipality AS catalog_municipality,n.name AS catalog_name FROM contactos.contacts c LEFT JOIN contactos.neighborhood_catalog n ON n.id=c.neighborhood_id WHERE c.id>$1 AND ((c.latitude IS NOT NULL AND c.longitude IS NOT NULL) OR (c.declared_department IS NOT NULL AND c.declared_municipality IS NOT NULL)) ORDER BY c.id LIMIT 1000`,[last]);
     if(!rows.length)break;
-    for(const row of rows){last=row.id;const region=classify(regions,row.latitude,row.longitude);if(!region)continue;
+    for(const row of rows){last=row.id;const region=row.declared_department&&row.declared_municipality?{department:row.declared_department,municipality:row.declared_municipality}:row.latitude!==null&&row.longitude!==null?classify(regions,row.latitude,row.longitude):null;if(!region)continue;
       const key=JSON.stringify([region.department,region.municipality]);let group=groups.get(key);
       if(!group){group={...region,total:0,neighborhoods:new Map()};groups.set(key,group);}
       group.total++;
@@ -44,9 +44,11 @@ router.get('/admin/territories', auth, async (req,res)=>{
     }
     if(rows.length<1000)break;
   }
+  const neighborhoodVotes=await db.query<{id:number;department:string;municipality:string;name:string;total:number}>(`SELECT n.id,n.department,n.municipality,n.name,t.total::float8 FROM encuesta.neighborhood_totals t JOIN contactos.neighborhood_catalog n ON n.id=t.neighborhood_id`);
+  const participationNeighborhoods=neighborhoodVotes.rows.flatMap(({id,department,municipality,name,total})=>{const band=countBand(total);return band?[{id,department,municipality,name,...band}]:[];});
   const participation=votes.rows.flatMap(({department,municipality,total}:{department:string;municipality:string;total:number})=>{const band=countBand(total);return band?[{department,municipality,...band}]:[];});
   const contacts=[...groups.values()].flatMap(({department,municipality,total,neighborhoods})=>{const band=countBand(total);return band?[{department,municipality,...band,neighborhoods:[...neighborhoods].flatMap(([name,n])=>{const b=countBand(n);return b?[{name,...b}]:[];})}]:[];});
   const catalog = [...new Map(regions.map(({department,municipality})=>[JSON.stringify([department,municipality]),{department,municipality}])).values()];
-  res.json({minimumCount:MIN_COUNT,catalog,participation,contacts});
+  res.json({minimumCount:MIN_COUNT,catalog,participation,participationNeighborhoods,contacts});
 });
 export default router;
