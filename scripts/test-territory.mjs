@@ -7,9 +7,8 @@ assert.deepEqual(classify(regions,14.5,-90.5),{department:'El Progreso',municipa
 assert.equal(classify(regions,13.75,-90.25),null); // hueco interior
 assert.equal(classify(regions,10,-90),null);
 assert.equal(classify(regions,NaN,-90),null);
-assert.equal(countBand(9),null);
-assert.deepEqual(countBand(10),{lower:10,band:'10–19'});
-assert.deepEqual(countBand(24),{lower:20,band:'20–29'});
+assert.equal(countBand(0),null);
+for (const lower of [1,2,4,5,9,10,11,24]) assert.deepEqual(countBand(lower),{lower,band:String(lower)});
 assert.equal(neighborhoodLabel('Barrio Minerva'),'Minerva');
 assert.equal(neighborhoodLabel('Calle 8'),null);
 assert.equal(catalogNeighborhoodName('Calle 8'),true);
@@ -19,5 +18,4 @@ assert.equal(catalogNeighborhoodName('Calle 8 casa 12'),false);
 assert.equal(catalogNeighborhoodName('Calle 8 2-31'),false);
 assert.equal(catalogNeighborhoodName('Sin barrio registrado'),false);
 assert.equal(catalogNeighborhoodName('12345678'),false);
-assert.equal(countBand(1),null);
-console.log('18 pruebas de cartografía sintética, agrupación y validación correctas.');
+console.log('Pruebas de cartografía, conteos exactos y validación correctas.');

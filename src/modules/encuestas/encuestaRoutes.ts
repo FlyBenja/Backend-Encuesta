@@ -34,7 +34,17 @@ router.post('/contacts',surveyLimiter,async(req,res)=>{
  const {firstName,lastName,phone,territory:t}=parsed.data.contact;
  try{if(!await validateMunicipality(t))return error(res,'Municipio inválido.');}catch{return error(res,'Catálogo municipal no disponible.',503);}
  const client=await db.connect();try{await client.query('BEGIN');const name=await neighborhood(client,t);if(name===false){await client.query('ROLLBACK');return error(res,'Barrio no disponible para ese municipio.');}
- await client.query(`INSERT INTO contactos.contacts (first_name,last_name,phone,neighborhood,neighborhood_id,declared_department,declared_municipality) VALUES ($1,$2,$3,$4,$5,$6,$7)`,[firstName,lastName,phone,name??'Sin barrio registrado',t.neighborhoodId??null,t.department,t.municipality]);
+ // Serializar las inserciones de contacto para evitar duplicados concurrentes.
+ // No se consulta la encuesta ni se devuelve un estado distinto si el contacto ya existe.
+ await client.query('SELECT pg_advisory_xact_lock(62307713)');
+ await client.query(`INSERT INTO contactos.contacts (first_name,last_name,phone,neighborhood,neighborhood_id,declared_department,declared_municipality)
+ SELECT $1,$2,$3,$4,$5,$6,$7
+ WHERE NOT EXISTS (
+   SELECT 1 FROM contactos.contacts c
+   WHERE lower(regexp_replace(btrim(c.first_name),'[[:space:]]+',' ','g')) = lower(regexp_replace(btrim($1::text),'[[:space:]]+',' ','g'))
+     AND lower(regexp_replace(btrim(c.last_name),'[[:space:]]+',' ','g')) = lower(regexp_replace(btrim($2::text),'[[:space:]]+',' ','g'))
+     AND regexp_replace(c.phone,'[^0-9]','','g') = regexp_replace($3::text,'[^0-9]','','g')
+ )`,[firstName,lastName,phone,name??'Sin barrio registrado',t.neighborhoodId??null,t.department,t.municipality]);
  await client.query('COMMIT');res.status(201).json({message:'Contacto registrado de forma independiente'});
  }catch(e){await client.query('ROLLBACK').catch(()=>undefined);throw e;}finally{client.release();}
 });

@@ -39,8 +39,11 @@ export function loadRegions():Promise<Region[]>{
   return cached;
 }
 export async function locateTerritory(latitude:number,longitude:number){return classify(await loadRegions(),latitude,longitude);}
-export const MIN_COUNT=10;
-export function countBand(n:number):{band:string;lower:number}|null{if(n<MIN_COUNT)return null;const lower=Math.floor(n/10)*10;return {lower,band:`${lower}–${lower+9}`};}
+export const MIN_COUNT=1;
+// Conservamos las claves del reporte para clientes anteriores.
+export function countBand(n:number):{band:string;lower:number}|null {
+  return Number.isSafeInteger(n) && n >= MIN_COUNT ? {lower:n, band:String(n)} : null;
+}
 // Barrio declarado, no dirección. Evita etiquetas numéricas, calles y texto libre con datos de vivienda.
 export function neighborhoodLabel(value:string):string|null{
   const v=norm(value).replace(/^(barrio|colonia)\s+/,'');
