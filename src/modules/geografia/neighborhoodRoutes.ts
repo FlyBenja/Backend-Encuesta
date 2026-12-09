@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '../../config/database.js';
 import { auth } from '../../middlewares/authMiddleware.js';
 import { error } from '../../utils/http.js';
-import { loadRegions, norm, neighborhoodLabel } from './territory.js';
+import { loadRegions, norm, catalogNeighborhoodName } from './territory.js';
 const router = Router();
 const input = z.object({department:z.string().trim().min(1).max(100),municipality:z.string().trim().min(1).max(100),name:z.string().trim().min(2).max(55)}).strict();
 const columns='id,department,municipality,name,active';
@@ -26,7 +26,7 @@ router.get('/admin/municipalities', auth, async (_req,res)=>{
 });
 router.post('/admin/neighborhoods', auth, async (req,res)=>{
   const parsed=input.safeParse(req.body);
-  if(!parsed.success || !neighborhoodLabel(parsed.data.name) || norm(parsed.data.name)==='sin barrio registrado')return error(res,'Ingresá un nombre de barrio o colonia válido, sin calles ni direcciones.');
+  if(!parsed.success || !catalogNeighborhoodName(parsed.data.name))return error(res,'Ingresá un nombre de sector válido (por ejemplo, Calle 8), sin domicilios individuales.');
   const {department,municipality,name}=parsed.data;
   let regions;
   try {regions=await loadRegions();} catch {return error(res,'Cartografía municipal no disponible.',503);}

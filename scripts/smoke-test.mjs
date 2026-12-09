@@ -73,7 +73,7 @@ try {
   const places=await (await call('/api/municipalities')).json();
   assert.ok(Array.isArray(places)&&places.length>=340);
   const place=places.find(p=>p.department==='El Progreso'&&p.municipality==='Guastatoya');assert.ok(place);
-  const area=await call('/api/admin/neighborhoods','POST',{...place,name:'Barrio Ficticio'},auth);assert.equal(area.status,201);
+  const area=await call('/api/admin/neighborhoods','POST',{...place,name:'Calle 8'},auth);assert.equal(area.status,201);
   const neighborhoodId=(await area.json()).id;
   const survey={candidateId:id,consentSurvey:true,territory:{...place,neighborhoodId}};
   assert.equal((await call('/api/survey','POST',{...survey,contact:{firstName:'No debe aceptarse'}})).status,400);
@@ -92,6 +92,12 @@ try {
     const columns=await stored.query("SELECT column_name FROM information_schema.columns WHERE table_schema='encuesta' AND table_name='tallies' ORDER BY column_name");
     assert.deepEqual(columns.rows.map(r=>r.column_name),['candidate_id','total']);
   } finally {await stored.end();}
+  assert.equal((await call('/api/admin/territories')).status,401);
+  const territories=await (await call('/api/admin/territories','GET',undefined,auth)).json();
+  assert.deepEqual(Object.keys(territories).sort(),['catalog','minimumCount','participation','participationNeighborhoods']);
+  assert.equal(territories.minimumCount,10);
+  assert.deepEqual(territories.participation,[]);
+  assert.deepEqual(territories.participationNeighborhoods,[]);
   const stats=await (await call('/api/admin/stats','GET',undefined,auth)).json();
   assert.equal(stats.total,5); assert.equal(stats.contactCount,2);
   assert.equal(stats.byCandidate.find(c=>c.id===id).total,5);
@@ -102,6 +108,12 @@ try {
   const filtered=await (await call(`/api/admin/stats?candidateId=${second.id}`,'GET',undefined,auth)).json();
   assert.equal(filtered.total,1);assert.equal(filtered.contactCount,2);
   assert.equal(filtered.byCandidate.length,1);
+  // Únicamente datos ficticios en una base desechable.
+  for(let i=0;i<4;i++) assert.equal((await call('/api/survey','POST',survey)).status,201);
+  const published=await (await call('/api/admin/territories','GET',undefined,auth)).json();
+  assert.equal(published.participation.find(x=>x.department===place.department&&x.municipality===place.municipality)?.band,'10–19');
+  assert.equal(published.participationNeighborhoods.find(x=>x.id===neighborhoodId)?.band,'10–19');
+  assert.equal('contacts' in published,false);
   assert.equal((await call('/api/admin/logout','POST',undefined,auth)).status,200);
   assert.equal((await call('/api/admin/me','GET',undefined,auth)).status,401);
   assert.equal((await call('/api/admin/logout','POST',undefined,web)).status,200);

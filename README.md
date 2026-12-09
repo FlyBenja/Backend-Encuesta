@@ -9,9 +9,12 @@ Mantener DATABASE_URL (SSL), NODE_ENV=production, ADMIN_USER, ADMIN_PASSWORD, JW
 - GET /api/municipalities y GET /api/neighborhoods: catálogos públicos, sin datos de participantes.
 - POST /api/survey: candidateId, consentSurvey:true, territory:{department,municipality,neighborhoodId?}. Rechaza datos personales, dirección y GPS. El backend verifica municipio y barrio activo, y actualiza conteos generales independientes.
 - POST /api/contacts: consentContact:true, contact:{firstName,lastName,phone,territory:{department,municipality,neighborhoodId?}}. Formulario voluntario independiente de la encuesta.
-- GET /api/admin/territories: JWT, rangos de diez desde diez registros. No cruzar candidatos con ubicaciones. Los registros anteriores mantienen sus conteos municipales; no se reconstruyen barrios históricos de votos. Los contactos antiguos clasificables por GPS se conservan en reportes agregados.
+- GET /api/admin/territories: JWT, solo participación general municipal y por barrio, rangos de diez desde diez registros. No reconstruye barrios históricos ni cruza candidatos con ubicaciones.
 
 El catálogo usa cartografía pública MINFIN; si la fuente no está disponible, devuelve 503. No se envían coordenadas de personas a la fuente. La selección declara residencia, no verifica presencia. No se garantiza anonimato absoluto ni voto único; limitar acceso a Neon y evitar correlaciones y logs de datos personales.
 
 ## Pruebas
 `npm run typecheck`, `npm run test:schema`, `npm run test:territory`, `npm run build`. `npm run test:smoke` requiere base PostgreSQL desechable vacía (TEST_DATABASE_URL y ALLOW_DISPOSABLE_TEST_DB=yes) y acceso a la cartografía. Nunca usar producción. Swagger: `/api/docs/`.
+
+## Actualización de catálogo y reportes
+Se admiten nombres de sectores como Calle 8 y Colonia 15 de Septiembre, sin domicilios particulares. El endpoint `/api/admin/territories` devuelve solo participación general por municipio y barrio; ya no consulta contactos. Se conserva el mínimo de diez y los rangos. No hay migración de tablas.

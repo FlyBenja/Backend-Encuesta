@@ -47,3 +47,14 @@ export function neighborhoodLabel(value:string):string|null{
   if(!/^[\p{L}\s-]{2,55}$/u.test(v)||/\b(calle|avenida|casa|lote|telefono|direccion|km|apartamento)\b/.test(v))return null;
   return v.replace(/(^|[\s-])\p{L}/gu,s=>s.toUpperCase());
 }
+
+// Nombres administrados de sectores compartidos: admite números y nombres como Calle 8.
+// No usar para domicilios individuales ni texto libre de participantes.
+export function catalogNeighborhoodName(value:string):boolean {
+  const v=norm(value);
+  return v.length>=2 && v.length<=55 && /^[\p{L}\p{N}\s-]+$/u.test(v)
+    && /\p{L}/u.test(v)
+    && !/\b(casa|lote|telefono|direccion|km|apartamento|domicilio)\b/.test(v)
+    && !/\d+\s*-\s*\d+/.test(v)
+    && v!=='sin barrio registrado';
+}
